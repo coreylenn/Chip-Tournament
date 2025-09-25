@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chip Tournament — Reliable Coin (Rotor) + HT Buttons</title>
+<style>
+  :root{
+    --bg:#0b1020;
+    --bg-grad: radial-gradient(1200px 800px at 10% 10%, #0f1b38 0%, transparent 60%),
+               radial-gradient(1200px 800px at 90% 30%, #102335 0%, transparent 60%),
+               radial-gradient(1200px 800px at 50% 100%, #15233b 0%, transparent 55%);
+    --panel:#111829;
+    --muted:#a9b2c0;
+    --text:#e8edf4;
+    --border:#25304a;
+    --chip:#e2e8f0;
+    --win:#3ddc97;
+    --danger:#ff6b6b;
+    --radius:16px;
+    --shadow: 0 10px 32px rgba(0,0,0,.38);
+    --gap:26px;
+    --gap-large:34px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; color:var(--text); background:var(--bg);
+    background-image: var(--bg-grad);
+    font:500 14px/1.5 Inter, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, "Helvetica Neue", Arial;
+  }
+  h2{margin:0 0 12px; font-size:16px; color:#c9d3e6; font-weight:700; letter-spacing:.2px}
+  .app{max-width:1400px; margin:auto; padding:24px}
+
+  /* Cards & layout spacing */
+  .stack{display:block}
+  .card{
+    background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow: var(--shadow);
+    padding:20px;
+    backdrop-filter: blur(7px);
+  }
+  .stack .card + .card{ margin-top: var(--gap) }
+  .before-standings{ margin-top: var(--gap-large) !important; }
+
+  /* Top row two-column layout: Setup + Coin */
+  .row{display:grid; gap:var(--gap); grid-template-columns: 1fr}
+  @media(min-width:860px){
+    .row{ grid-template-columns: 2fr 1fr }
+  }
+
+  .btn{
+    border:1px solid #33507a;
+    background:linear-gradient(180deg, #1a2f52, #162744);
+    color:#ebf3ff; padding:10px 14px; border-radius:12px; cursor:pointer; font-weight:800;
+    transition:.15s transform ease,.15s opacity ease,.15s border-color ease;
+    letter-spacing:.2px;
+  }
+  .btn:hover{ transform:translateY(-1px); border-color:#4570aa }
+  .btn.secondary{ border-color:#354052; background:linear-gradient(180deg, #1a2230, #151d2a); color:#d8e0ee }
+  .btn.danger{ border-color:#6e2d2d; background:linear-gradient(180deg, #3f1515, #2b0f0f); color:#ffd8d8 }
+  .btn:disabled{ opacity:.55; cursor:not-allowed }
+  .btn-row{display:flex; flex-wrap:wrap; gap:12px; margin-top:12px}
+
+  .input-row{display:grid; grid-template-columns: 1.4fr .7fr auto; gap:12px}
+  label{display:block; font-size:12px; color:var(--muted); margin:6px 0 6px}
+  input[type="text"], input[type="number"]{
+    width:100%; background:#0f1729; border:1px solid #273552; color:#e8edf4;
+    padding:10px 12px; border-radius:12px; outline:none;
+  }
+
+  .ht-pick{display:flex; gap:8px; align-items:end}
+  .ht-label{display:block; font-size:12px; color:#a9b2c0; margin:6px 0 6px}
+  .ht-buttons{display:flex; gap:8px}
+  .htbtn{
+    border:1px solid #40557e; background:linear-gradient(180deg,#101a2b,#0b1322); color:#cfe0ff;
+    padding:8px 12px; border-radius:10px; cursor:pointer; font-weight:900; letter-spacing:.3px;
+  }
+  .htbtn.active{ background:#2a2f10; border-color:#b08a00; color:#ffe58f; box-shadow:0 0 0 2px #facc1544 inset }
+  .ht-current{font-size:12px; color:#c9d3e6}
+
+  .meta{color:var(--muted); font-size:12px}
+
+  /* Coin (ROTOR approach for reliability) */
+  .coin-wrap{display:flex; flex-direction:column; gap:12px; align-items:center}
+  .coin{
+    width:120px; height:120px; border-radius:50%; position:relative; box-shadow:0 12px 30px rgba(0,0,0,.35), inset 0 0 0 5px #d1d9e8;
+    background: radial-gradient(circle at 50% 50%, #dfe7f2 0%, #bfc9db 60%, #9aa7bd 100%);
+    perspective: 900px; overflow: hidden;
+  }
+  .coin-rotor{
+    width:100%; height:100%;
+    transform-style: preserve-3d;
+    transition: transform 1.1s cubic-bezier(.2,.6,.2,1);
+    will-change: transform;
+  }
+  .face{
+    position:absolute; inset:0; border-radius:50%; backface-visibility:hidden;
+    display:flex; align-items:center; justify-content:center;
+    font-weight:900; font-size:56px; color:#0f172a; text-shadow: 0 1px 0 #fff8;
+    background:
+      radial-gradient(circle at 50% 50%, transparent 42%, rgba(0,0,0,.25) 43% 44%, transparent 45%),
+      radial-gradient(circle at 50% 50%, #eaf0f8 0 28%, #d5dfef 29% 100%);
+  }
+  .face-h{ transform: translateZ(4px) }
+  .face-t{ transform: rotateY(180deg) translateZ(4px) }
+
+  .coin-ctrl{display:flex; align-items:center; gap:12px; margin-top:8px}
+  .coin-result{font-weight:900; letter-spacing:.3px}
+
+  /* Standings */
+  .standings{display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:26px}
+  .stand-card{
+    background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(255,255,255,.01));
+    border:1px solid #2b3a58; border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px;
+    box-shadow: var(--shadow);
+  }
+  .stand-card.elim{ border-color:#5b2b2b; background:linear-gradient(180deg, rgba(255,70,70,.14), rgba(165,28,28,.11)) }
+  .stand-top{display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .name-line{display:flex; align-items:center; gap:8px; font-weight:900; letter-spacing:.2px}
+  .ht-pill{font-size:11px; padding:2px 6px; border-radius:999px; border:1px solid #384969; color:#cfe0ff; background:rgba(120,160,230,.14)}
+  .tag{ padding:3px 9px; border-radius:999px; border:1px solid #3b4d72; background:linear-gradient(180deg, rgba(140,190,255,.13), rgba(40,110,200,.07)); color:#d4e6ff; font-size:11px; font-weight:700 }
+  .tag.elim{ border-color:#6a2a2a; background:linear-gradient(180deg, rgba(255,107,107,.16), rgba(115,18,18,.12)); color:#ffd6d6 }
+  .chips{display:flex; gap:6px; flex-wrap:wrap}
+  .chip{width:14px; height:14px; border-radius:50%; background:var(--chip); box-shadow: inset 0 0 0 2px #b9c7da}
+  .chip.lost{background:#ffb2b2; box-shadow: inset 0 0 0 2px #ff6b6b}
+  .paid-btn{
+    margin-left:auto; font-size:12px; padding:6px 10px; border-radius:999px; border:1px solid #3a524a; background:linear-gradient(180deg,#163228,#0f241d); color:#b7f7df; cursor:pointer;
+  }
+  .paid-btn.paid{ border-color:#136a4a; background:linear-gradient(180deg,#0a4c33,#0a3a29); color:#eafff6; pointer-events:none }
+  .paid-btn.paid::before{ content:"Paid" }
+  .paid-btn:not(.paid)::before{ content:"Mark Paid" }
+
+  /* Schedule grid */
+  #phaseGrid{ display:grid; gap:22px; grid-template-columns: repeat(4, minmax(300px, 1fr)) }
+  @media(max-width:1320px){ #phaseGrid{ grid-template-columns: repeat(3, minmax(280px, 1fr)) } }
+  @media(max-width:980px){ #phaseGrid{ grid-template-columns: repeat(2, minmax(260px, 1fr)) } }
+  @media(max-width:640px){ #phaseGrid{ grid-template-columns: 1fr } }
+
+  .round-card{ border:1px solid #274065; border-radius:16px; padding:16px; background:linear-gradient(180deg, rgba(80,150,255,.06), rgba(30,60,110,.05)); box-shadow: var(--shadow) }
+  .round-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; color:#d3def2; font-weight:700 }
+  .round-header .count{ font-size:12px; color:#b6c2d7 }
+
+  .schedule-grid{ display:grid; gap:18px }
+
+  .match{
+    border:1px solid #344c77; border-radius:14px;
+    background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+    padding:16px; transition:.15s transform ease, .15s border-color ease, .15s background ease;
+    text-align:center;
+  }
+  .match:hover{ transform:translateY(-1px); border-color:#4c6ea8 }
+  .match.elim-match{ background:linear-gradient(180deg, rgba(255,60,60,.18), rgba(155,25,25,.18)); border-color:#7a2b2b; box-shadow: 0 8px 20px rgba(160,30,30,.25) }
+
+  /* Teams row: one B per player; LEFT = B then Name, RIGHT = Name then B */
+  .teams{ display:flex; align-items:center; justify-content:center; gap:16px; flex-wrap:wrap }
+  .group{ display:flex; align-items:center; gap:8px }
+  .name{
+    background:transparent; border:none; color:#eaf1ff; font-weight:900; letter-spacing:.2px;
+    cursor:pointer; font-size:16px; padding:0;
+  }
+  .name:hover{text-decoration:underline}
+  .name.winner{ color: var(--win) }
+  .vs{ color:#a3b0c4; font-size:13px }
+
+  .bbtn{
+    width:24px; height:24px; border-radius:50%;
+    display:inline-flex; align-items:center; justify-content:center;
+    border:1px solid #40557e; background:transparent; color:#cbd5e1; font-weight:900; font-size:12px;
+    cursor:pointer; transition:.15s transform ease,.15s background ease,.15s border-color ease,.15s color ease;
+  }
+  .bbtn:hover{ transform:translateY(-1px); border-color:#5f7eb7 }
+  .bbtn.active{ background:#facc15; border-color:#b08a00; color:#1c1917; }
+</style>
+</head>
+<body>
+  <div class="app">
+    <div class="stack">
+
+      <!-- Row: Setup + Coin -->
+      <div class="row">
+        <!-- Setup -->
+        <div class="card">
+          <h2>Players & Setup</h2>
+          <div class="input-row">
+            <div>
+              <label>Player name</label>
+              <input id="playerName" type="text" placeholder="e.g., Corey" />
+            </div>
+            <div>
+              <label>Initial chips</label>
+              <input id="playerChips" type="number" min="1" value="3" />
+            </div>
+            <div class="ht-pick">
+              <div>
+                <span class="ht-label">Choose H/T</span>
+                <div class="ht-buttons">
+                  <button class="htbtn" id="pickH" data-val="H">Set H</button>
+                  <button class="htbtn" id="pickT" data-val="T">Set T</button>
+                </div>
+              </div>
+              <div class="ht-current" id="htPreview">—</div>
+            </div>
+            <div style="align-self:end">
+              <button class="btn" id="addPlayerBtn">Add Player</button>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn secondary" id="generateBtn">Generate Round Robin</button>
+            <button class="btn secondary" id="startAnotherBtn" disabled>Start Another Round Robin</button>
+            <button class="btn secondary" id="resetPhaseBtn" disabled>Reset Phase</button>
+            <button class="btn danger" id="fullResetBtn">Full Reset</button>
+          </div>
+          <div class="meta" id="setupMeta">Pick H or T, then add the player. Roster is locked; players can’t be removed.</div>
+        </div>
+
+        <!-- Coin (rotor) -->
+        <div class="card">
+          <h2>Coin Flip</h2>
+          <div class="coin-wrap">
+            <div class="coin" id="coin">
+              <div class="coin-rotor" id="coinRotor">
+                <div class="face face-h">H</div>
+                <div class="face face-t">T</div>
+              </div>
+            </div>
+            <div class="coin-ctrl">
+              <button class="btn" id="flipBtn">Flip Coin</button>
+              <div class="coin-result" id="flipResult">—</div>
+              <button class="btn secondary" id="clearFlipBtn">Clear</button>
+            </div>
+            <div class="meta">Animated flip; lands on H or T (reliable).</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Standings (extra gap before this section) -->
+      <div class="card before-standings">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h2>Standings</h2>
+          <div class="meta" id="roundMeta">No schedule yet.</div>
+        </div>
+        <div class="standings" id="standings"></div>
+      </div>
+
+      <!-- Schedule -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h2>Schedule</h2>
+          <div class="meta" id="scheduleMeta">Generate to see matchups.</div>
+        </div>
+        <div id="phaseGrid"></div>
+        <div class="meta" style="margin-top:8px">Left player: <b>B + Name</b>. Right player: <b>Name + B</b>. Click name to set winner; click a B to toggle yellow.</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const $ = sel => document.querySelector(sel);
+  const els = {
+    playerName: $('#playerName'),
+    playerChips: $('#playerChips'),
+    pickH: $('#pickH'),
+    pickT: $('#pickT'),
+    htPreview: $('#htPreview'),
+    addPlayerBtn: $('#addPlayerBtn'),
+    generateBtn: $('#generateBtn'),
+    startAnotherBtn: $('#startAnotherBtn'),
+    resetPhaseBtn: $('#resetPhaseBtn'),
+    fullResetBtn: $('#fullResetBtn'),
+    standings: $('#standings'),
+    phaseGrid: $('#phaseGrid'),
+    setupMeta: $('#setupMeta'),
+    scheduleMeta: $('#scheduleMeta'),
+    roundMeta: $('#roundMeta'),
+    coinRotor: $('#coinRotor'),
+    flipBtn: $('#flipBtn'),
+    clearFlipBtn: $('#clearFlipBtn'),
+    flipResult: $('#flipResult')
+  };
+
+  const state = {
+    players: [], // {id,name,chips,totalChips,wins,losses,eliminated,ht,paid}
+    phase: null // {rounds: [ [ {id,a,b,winner, bA,bB} ] ]}
+  };
+  let htPick = ''; // UI selection for H/T
+
+  const STORAGE_KEY = 'chip_rr_v25_coin_rotor_ht_buttons';
+
+  function uid(){ return Math.random().toString(36).slice(2,9); }
+  function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  function load(){ try{ const raw=localStorage.getItem(STORAGE_KEY); if(raw){ Object.assign(state, JSON.parse(raw)); } }catch(e){} }
+  function escapeHtml(str){ return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39'}[s])); }
+  function sortStandings(a,b){ if (b.chips !== a.chips) return b.chips - a.chips; if (b.wins !== a.wins) return b.wins - a.wins; return a.losses - b.losses; }
+
+  function setHTPick(val){
+    htPick = val;
+    els.htPreview.textContent = val || '—';
+    els.pickH.classList.toggle('active', val==='H');
+    els.pickT.classList.toggle('active', val==='T');
+  }
+
+  // Standings
+  function renderStandings(){
+    const arr = [...state.players].sort(sortStandings);
+    els.standings.innerHTML = '';
+    arr.forEach(p=>{
+      const card = document.createElement('div');
+      card.className = 'stand-card' + (p.eliminated ? ' elim' : '');
+      const tag = p.eliminated ? '<span class="tag elim">Eliminated</span>' : '<span class="tag">Active</span>';
+      card.innerHTML = `
+        <div class="stand-top">
+          <div class="name-line">
+            <div>${escapeHtml(p.name)}</div>
+            ${p.ht ? `<span class="ht-pill">${escapeHtml(p.ht.toUpperCase())}</span>` : ''}
+          </div>
+          ${tag}
+          <button class="paid-btn ${p.paid?'paid':''}" data-paid="${p.id}"></button>
+        </div>
+        <div class="chips" data-id="${p.id}"></div>
+        <div class="meta">Wins: <b>${p.wins}</b> • Losses: <b>${p.losses}</b> • Chips: <b>${p.chips}/${p.totalChips}</b></div>
+      `;
+      els.standings.appendChild(card);
+      paintChips(p.id, p.chips, p.totalChips);
+    });
+    const active = state.players.filter(p=>!p.eliminated).length;
+    const roundsCount = state.phase ? state.phase.rounds.length : 0;
+    const decidedTotal = state.phase ? state.phase.rounds.flat().filter(m=>m.winner).length : 0;
+    const totalMatches = state.phase ? state.phase.rounds.flat().length : 0;
+    els.roundMeta.textContent = state.phase ? `Rounds: ${roundsCount} • Decided: ${decidedTotal}/${totalMatches} • Active: ${active}/${state.players.length}` : 'No schedule yet.';
+  }
+  function paintChips(id, active, total){
+    const host = els.standings.querySelector('.chips[data-id="'+id+'"]');
+    if(!host) return;
+    host.innerHTML = '';
+    for(let i=0; i<total; i++){
+      const d=document.createElement('div');
+      d.className='chip' + (i >= active ? ' lost' : '');
+      host.appendChild(d);
+    }
+  }
+
+  // Round-robin generator
+  function generateTrueRoundRobin(ids){
+    const players = [...ids];
+    if(players.length % 2 === 1) players.push(null);
+    const n = players.length, half = n/2, rounds = [];
+    for(let r=0; r<n-1; r++){
+      const round=[];
+      for(let i=0;i<half;i++){
+        const p1=players[i], p2=players[n-1-i];
+        if(p1!==null && p2!==null) round.push({id:uid(), a:p1, b:p2, winner:null, bA:false, bB:false});
+      }
+      rounds.push(round);
+      const fixed=players[0], rest=players.slice(1); rest.unshift(rest.pop()); players.splice(0, players.length, fixed, ...rest);
+    }
+    return rounds;
+  }
+
+  function renderPhase(){
+    els.phaseGrid.innerHTML='';
+    if(!state.phase){ els.scheduleMeta.textContent='No schedule yet.'; els.resetPhaseBtn.disabled=true; return; }
+    const rounds = state.phase.rounds;
+    let total=0, decided=0;
+
+    rounds.forEach((round, idx)=>{
+      const card=document.createElement('div'); card.className='round-card';
+      const decidedRound = round.filter(m=>m.winner).length;
+      card.innerHTML=`<div class="round-header"><div>Round ${idx+1}</div><div class="count">${decidedRound}/${round.length} decided</div></div>`;
+      const grid=document.createElement('div'); grid.className='schedule-grid';
+
+      round.forEach(m=>{
+        const a = state.players.find(p=>p.id===m.a), b = state.players.find(p=>p.id===m.b);
+        const match=document.createElement('div'); match.className='match'+((a?.eliminated||b?.eliminated)?' elim-match':'');
+
+        const aGroup = `
+          <div class="group">
+            <button class="bbtn ${m.bA?'active':''}" title="Toggle B (left player)" data-match="${m.id}" data-bfor="a">B</button>
+            <button class="name ${m.winner==='a'?'winner':''}" data-match="${m.id}" data-which="a">${escapeHtml(a?.name ?? '—')}</button>
+          </div>`;
+        const bGroup = `
+          <div class="group">
+            <button class="name ${m.winner==='b'?'winner':''}" data-match="${m.id}" data-which="b">${escapeHtml(b?.name ?? '—')}</button>
+            <button class="bbtn ${m.bB?'active':''}" title="Toggle B (right player)" data-match="${m.id}" data-bfor="b">B</button>
+          </div>`;
+
+        match.innerHTML = `<div class="teams">${aGroup}<span class="vs">vs</span>${bGroup}</div>`;
+        grid.appendChild(match);
+      });
+
+      card.appendChild(grid);
+      els.phaseGrid.appendChild(card);
+      total += round.length; decided += decidedRound;
+    });
+
+    els.scheduleMeta.textContent = `Decided: ${decided}/${total}`;
+    els.resetPhaseBtn.disabled = false;
+    els.startAnotherBtn.disabled = false;
+  }
+
+  function startPhaseFromActive(){
+    const activeIds = state.players.filter(p=>!p.eliminated && p.chips>0).map(p=>p.id);
+    if(activeIds.length < 2){ els.scheduleMeta.textContent='Need at least 2 active players.'; return false; }
+    state.phase = { rounds: generateTrueRoundRobin(activeIds) };
+    save(); renderPhase(); renderStandings(); return true;
+  }
+
+  function resetPhase(){
+    if(!state.phase) return;
+    state.phase.rounds.flat().forEach(m=>{
+      if(m.winner){
+        const a=state.players.find(p=>p.id===m.a), b=state.players.find(p=>p.id===m.b);
+        const prevW=m.winner==='a'?a:b, prevL=m.winner==='a'?b:a;
+        prevW.wins=Math.max(0, prevW.wins-1);
+        prevL.losses=Math.max(0, prevL.losses-1);
+        prevL.chips=Math.min(prevL.totalChips, prevL.chips+1);
+        prevL.eliminated=prevL.chips===0;
+        m.winner=null;
+      }
+      m.bA=false; m.bB=false;
+    });
+    save(); renderPhase(); renderStandings();
+  }
+
+  function fullReset(){
+    state.players=[]; state.phase=null; save(); renderStandings(); renderPhase();
+    els.setupMeta.textContent='Add at least 2 players to begin. Roster is locked; players can’t be removed.';
+    els.startAnotherBtn.disabled=true;
+  }
+
+  function recordResult(matchId, which){
+    if(!state.phase) return;
+    let m=null;
+    for(const round of state.phase.rounds){ m=round.find(x=>x.id===matchId); if(m) break; }
+    if(!m) return;
+
+    const a=state.players.find(p=>p.id===m.a), b=state.players.find(p=>p.id===m.b);
+
+    if(m.winner){
+      const prevW=m.winner==='a'?a:b, prevL=m.winner==='a'?b:a;
+      prevW.wins=Math.max(0, prevW.wins-1);
+      prevL.losses=Math.max(0, prevL.losses-1);
+      prevL.chips=Math.min(prevL.totalChips, prevL.chips+1);
+      prevL.eliminated=prevL.chips===0;
+    }
+
+    m.winner=which;
+    const winner=which==='a'?a:b, loser=which==='a'?b:a;
+    winner.wins+=1; loser.losses+=1;
+    if(loser.chips>0) loser.chips-=1;
+    loser.eliminated = (loser.chips===0);
+
+    save(); renderStandings(); renderPhase();
+  }
+
+  function toggleB(matchId, side){
+    if(!state.phase) return;
+    let m=null;
+    for(const round of state.phase.rounds){ m=round.find(x=>x.id===matchId); if(m) break; }
+    if(!m) return;
+    if(side==='a'){ m.bA=!m.bA; } else { m.bB=!m.bB; }
+    save(); renderPhase();
+  }
+
+  function addPlayer(name, chips){
+    const trimmed=(name||'').trim(); if(!trimmed) return;
+    if(state.players.some(p=>p.name.toLowerCase()===trimmed.toLowerCase())) return;
+    const total=Math.max(0, chips|0);
+    const htVal = htPick || '';
+    state.players.push({id:uid(), name:trimmed, chips:total, totalChips:total, wins:0, losses:0, eliminated: total===0, ht: htVal, paid:false});
+    save(); renderStandings();
+    const count=state.players.length;
+    els.setupMeta.textContent = `${count} player${count>1?'s':''} added. Roster is locked; players can’t be removed.`;
+    setHTPick(''); // reset pick after adding
+  }
+
+  // Events
+  els.pickH.onclick=()=> setHTPick('H');
+  els.pickT.onclick=()=> setHTPick('T');
+
+  els.addPlayerBtn.onclick=()=>{ addPlayer(els.playerName.value, parseInt(els.playerChips.value||'0',10)); els.playerName.value=''; els.playerChips.value='3'; els.playerName.focus(); };
+  els.playerName.onkeydown=e=>{ if(e.key==='Enter') els.addPlayerBtn.click(); };
+  els.playerChips.onkeydown=e=>{ if(e.key==='Enter') els.addPlayerBtn.click(); };
+
+  els.generateBtn.onclick=()=>{ startPhaseFromActive(); };
+  els.resetPhaseBtn.onclick=()=>{ if(confirm('Reset ALL Phase 1 results and B markers?')) resetPhase(); };
+  els.startAnotherBtn.onclick=()=>{ state.phase=null; startPhaseFromActive(); };
+  els.fullResetBtn.onclick=()=>{ if(confirm('Full Reset will clear players & schedule. Continue?')) fullReset(); };
+
+  document.addEventListener('click', e=>{
+    const nameBtn=e.target.closest('.name[data-match]');
+    if(nameBtn){ recordResult(nameBtn.getAttribute('data-match'), nameBtn.getAttribute('data-which')); return; }
+    const bBtn=e.target.closest('.bbtn[data-match]');
+    if(bBtn){ toggleB(bBtn.getAttribute('data-match'), bBtn.getAttribute('data-bfor')); return; }
+    const paidBtn = e.target.closest('.paid-btn[data-paid]');
+    if(paidBtn){
+      const id = paidBtn.getAttribute('data-paid');
+      const p = state.players.find(x=>x.id===id);
+      if(p){ p.paid = true; save(); renderStandings(); }
+    }
+  });
+
+  // Coin flip with rotor: rotate the inner rotor, not the outer coin
+  let rotorAngle = 0;
+  els.flipBtn.onclick=()=>{
+    const heads = Math.random() < 0.5;
+    const target = heads ? 0 : 180;
+    // Spin at least 2 full turns then land on the target face
+    rotorAngle += 720 + target - (rotorAngle % 360);
+    els.coinRotor.style.transform = `rotateY(${rotorAngle}deg)`;
+    els.flipResult.textContent = heads ? 'Heads' : 'Tails';
+  };
+  els.clearFlipBtn.onclick=()=>{ els.flipResult.textContent='—'; };
+
+  // init
+  load();
+  state.players.forEach(p=>{
+    if(typeof p.totalChips === 'undefined') p.totalChips = p.chips|0;
+    if(p.chips > p.totalChips) p.chips = p.totalChips;
+    if(p.totalChips === 0 && p.chips === 0) p.eliminated = true;
+    if(typeof p.paid === 'undefined') p.paid = false;
+  });
+  renderStandings(); renderPhase();
+  els.startAnotherBtn.disabled = !state.phase;
+  setHTPick(''); // default no pick
+})();
+</script>
+</body>
+</html>
